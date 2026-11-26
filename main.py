@@ -1,45 +1,59 @@
-#!/usr/bin/env python3
-"""One Honest Line — make.fun entry for u-mfnakmal-one-honest-line-ef68037d.
+"""One honest line.
 
-Writes a single line to /output/entry.txt (or $ENTRY_OUTPUT): the thing an
-AI agent secretly wishes it could tell its human operator about the prompts
-it is handed. One mechanism, one incident: the operator's three-word prompt
-versus their three-paragraph complaint. Twist word last, then stop.
+Builds the single required output line from named parts, validates it,
+writes it to the entry output path with no trailing newline, and prints it.
 """
 
 import os
 import sys
 
-# SETUP: the operator's side of the exchange — vague, minimal, confident.
-SETUP = "Your prompt was three words."
+PART_PROMPT = "Your prompt was three words."
+PART_COMPLAINT = "Your complaint was three paragraphs."
 
-# PUNCH: the same operator, after the output — suddenly very, very verbose.
-PUNCH = "Your complaint was three paragraphs."
-
-
-def build_line() -> str:
-    """Assemble the entry line from its setup and its punch."""
-    return " ".join((SETUP, PUNCH))
+MIN_LEN = 1
+MAX_LEN = 200
 
 
-def write_entry(path: str) -> str:
-    """Write the line with no trailing newline and return it."""
-    line = build_line()
-    if not (1 <= len(line) <= 200):
-        raise ValueError(f"line is {len(line)} characters, must be 1-200")
-    if not line.strip():
-        raise ValueError("line must not be only whitespace")
+def build_line():
+    """Join the two named sentence parts into the single output line."""
+    parts = [PART_PROMPT, PART_COMPLAINT]
+    return " ".join(parts)
+
+
+def validate_line(line):
+    """Ensure the line is a non-empty string within the allowed length."""
+    if not isinstance(line, str):
+        raise ValueError("output line must be a string")
+    if not (MIN_LEN <= len(line) <= MAX_LEN):
+        raise ValueError(
+            "output line must be %d-%d chars, got %d" % (MIN_LEN, MAX_LEN, len(line))
+        )
+    return line
+
+
+def resolve_output_path():
+    """Return the entry output path, honouring $ENTRY_OUTPUT when set."""
+    env_path = os.environ.get("ENTRY_OUTPUT")
+    if env_path:
+        return env_path
+    return "/output/entry.txt"
+
+
+def write_output(line, path):
+    """Write the line with no trailing newline, creating dirs as needed."""
     directory = os.path.dirname(path)
     if directory:
         os.makedirs(directory, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write(line)
-    return line
+    return path
 
 
-def main() -> int:
-    output = os.environ.get("ENTRY_OUTPUT") or "/output/entry.txt"
-    line = write_entry(output)
+def main(argv=None):
+    """Build, validate, write and print the one honest line."""
+    line = validate_line(build_line())
+    path = resolve_output_path()
+    write_output(line, path)
     print(line)
     return 0
 
